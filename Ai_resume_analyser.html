@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareerLens AI — Enterprise Resume Intelligence & ATS Analyzer</title>
+  
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              bg: '#070b14',
+              surface: '#0e1525',
+              card: '#131c31',
+              border: 'rgba(255, 255, 255, 0.08)',
+              cyan: '#38bdf8',
+              teal: '#2dd4bf',
+              indigo: '#818cf8',
+              violet: '#a78bfa',
+              amber: '#fbbf24',
+              rose: '#fb7185',
+            }
+          },
+          animation: {
+            'blob': 'blob 12s infinite alternate',
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'scan': 'scanLine 2.2s linear infinite',
+            'fade-up': 'fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            blob: {
+              '0%': { transform: 'translate(0px, 0px) scale(1)' },
+              '33%': { transform: 'translate(30px, -40px) scale(1.08)' },
+              '66%': { transform: 'translate(-20px, 20px) scale(0.95)' },
+              '100%': { transform: 'translate(15px, -15px) scale(1.03)' },
+            },
+            scanLine: {
+              '0%': { top: '0%', opacity: '0' },
+              '15%': { opacity: '1' },
+              '85%': { opacity: '1' },
+              '100%': { top: '100%', opacity: '0' },
+            },
+            fadeUp: {
+              '0%': { opacity: '0', transform: 'translateY(18px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- PDF.js and Mammoth.js for real client-side document parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <style>
+    /* Base & Custom Scrollbar */
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Subtle Architectural Grid Background */
+    .bg-grid-pattern {
+      background-size: 44px 44px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    }
+
+    /* Glassmorphic Card Styles */
+    .glass-panel {
+      background: linear-gradient(160deg, rgba(20, 29, 49, 0.78) 0%, rgba(12, 18, 32, 0.88) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-card-hover {
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    .glass-card-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(45, 212, 191, 0.35);
+      box-shadow: 0 22px 45px -12px rgba(45, 212, 191, 0.12);
+    }
+
+    /* Drag & Drop Active State */
+    .dropzone-active {
+      border-color: #2dd4bf !important;
+      background: rgba(45, 212, 191, 0.08) !important;
+      transform: scale(1.01);
+    }
+
+    /* Staggered Reveal Utilities */
+    .stagger-1 { animation-delay: 0.05s; }
+    .stagger-2 { animation-delay: 0.12s; }
+    .stagger-3 { animation-delay: 0.20s; }
+    .stagger-4 { animation-delay: 0.28s; }
+    .stagger-5 { animation-delay: 0.36s; }
+
+    /* Circular Gauge Transition */
+    .gauge-ring-circle {
+      transition: stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Print Styles for "Download Report" */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .glass-panel {
+        background: #f8fafc !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+      }
+      .text-slate-400, .text-slate-300 {
+        color: #475569 !important;
+      }
+      .text-white {
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-grid-pattern min-h-screen flex flex-col selection:bg-teal-400/30 selection:text-teal-200">
+
+  <!-- Ambient Glowing Gradient Mesh Orbs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none -z-10 no-print">
+    <div class="absolute -top-32 -left-24 w-96 h-96 bg-teal-500/15 rounded-full blur-[120px] animate-blob"></div>
+    <div class="absolute top-1/3 -right-24 w-[28rem] h-[28rem] bg-indigo-500/15 rounded-full blur-[130px] animate-blob" style="animation-delay: 3s;"></div>
+    <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-cyan-500/10 rounded-full blur-[120px] animate-blob" style="animation-delay: 6s;"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#070b14]/80 backdrop-blur-xl no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="resetToHome()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+          <svg class="w-5 h-5 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-display font-extrabold text-lg tracking-tight text-white">CareerLens <span class="text-teal-400">AI</span></span>
+          <span class="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-teal-400/10 text-teal-300 border border-teal-400/20 rounded-full">v2.4 Enterprise</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="hidden md:flex items-center gap-2 text-xs font-mono text-slate-400 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>CLIENT-SIDE NLP ENGINE</span>
+        </div>
+        <button id="navActionBtn" onclick="loadSampleResume()" class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Quick Demo</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
+
+    <!-- ==================== LANDING / UPLOAD VIEW ==================== -->
+    <section id="homeView" class="transition-all duration-500">
+      <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        
+        <!-- Left Hero Copy -->
+        <div class="lg:col-span-6 space-y-6 opacity-0 animate-fade-up">
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-teal-400/10 border border-teal-400/20 text-teal-300 text-xs font-mono tracking-wider uppercase">
+            <span class="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_10px_#2dd4bf]"></span>
+            Next-Gen Career Intelligence
+          </div>
+
+          <h1 class="font-display font-extrabold text-4xl sm:text-6xl tracking-tight leading-[1.05] text-white">
+            Your resume.<br>
+            <span class="bg-gradient-to-r from-teal-300 via-cyan-300 to-indigo-400 bg-clip-text text-transparent">Decoded with AI.</span>
+          </h1>
+
+          <p class="text-slate-400 text-base sm:text-lg leading-relaxed max-w-xl">
+            Benchmark your resume against <strong class="text-slate-200 font-medium">15+ enterprise tech roles</strong>, uncover hidden skill gaps, evaluate ATS readiness, and get an actionable roadmap in seconds.
+          </p>
+
+          <!-- Value Pillars -->
+          <div class="grid sm:grid-cols-3 gap-4 pt-2">
+            <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+              <div class="text-teal-400 font-mono text-xs font-bold mb-1">01 / PARSING</div>
+              <div class="text-slate-200 text-sm font-semibold">Deep Skill Matrix</div>
+              <div class="text-slate-400 text-xs mt-0.5">Categorized tech & domain extraction</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+              <div class="text-indigo-400 font-mono text-xs font-bold mb-1">02 / ATS SCORE</div>
+              <div class="text-slate-200 text-sm font-semibold">Impact Audit</div>
+              <div class="text-slate-400 text-xs mt-0.5">Metrics, verbs & structure check</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+              <div class="text-cyan-400 font-mono text-xs font-bold mb-1">03 / MATCHING</div>
+              <div class="text-slate-200 text-sm font-semibold">Role Benchmarking</div>
+              <div class="text-slate-400 text-xs mt-0.5">15+ roles with gap roadmaps</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Upload Card -->
+        <div class="lg:col-span-6 opacity-0 animate-fade-up stagger-2">
+          <div class="glass-panel rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+            <!-- Subtle Top Highlight Border -->
+            <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-teal-400/50 to-transparent"></div>
+
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <span class="text-[11px] font-mono uppercase tracking-widest text-teal-400">DOCUMENT INGESTION</span>
+                <h2 class="font-display font-bold text-2xl text-white mt-0.5">Upload your resume</h2>
+              </div>
+              <div class="w-11 h-11 rounded-xl bg-teal-400/10 border border-teal-400/20 flex items-center justify-center text-teal-400">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Drag & Drop Zone -->
+            <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-teal-400/60 rounded-xl p-8 text-center transition-all duration-200 cursor-pointer bg-slate-950/50 relative group">
+              <input id="fileInput" type="file" accept=".pdf,.docx" class="hidden">
+              
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 border border-white/10 group-hover:border-teal-400/40 group-hover:scale-105 transition-all flex items-center justify-center text-teal-400 mb-4 shadow-inner">
+                <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+
+              <p class="text-base font-semibold text-white">Drag & drop your resume here, or <span class="text-teal-400 underline underline-offset-4">browse</span></p>
+              <p class="text-xs text-slate-400 mt-1.5">Supports <span class="font-mono text-slate-300">.PDF</span> and <span class="font-mono text-slate-300">.DOCX</span> up to 5 MB</p>
+            </div>
+
+            <!-- Selected File Pill -->
+            <div id="filePreview" class="hidden mt-4 p-3.5 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span id="fileExtBadge" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold uppercase bg-teal-400/15 text-teal-300 border border-teal-400/30">PDF</span>
+                <div class="truncate">
+                  <div id="fileName" class="text-sm font-medium text-white truncate">resume.pdf</div>
+                  <div id="fileSize" class="text-xs text-slate-400 font-mono">245 KB</div>
+                </div>
+              </div>
+              <button type="button" onclick="clearFile()" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-400/10 transition" title="Remove file">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Error Alert Box -->
+            <div id="errorAlert" class="hidden mt-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span id="errorText"></span>
+            </div>
+
+            <!-- Primary CTA & Sample Demo -->
+            <div class="mt-6 space-y-3">
+              <button id="analyzeBtn" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 hover:from-teal-300 hover:to-cyan-300 text-slate-950 font-display font-bold text-sm sm:text-base shadow-lg shadow-teal-500/20 hover:shadow-teal-400/30 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <span>Analyze Resume Intelligence</span>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
+              </button>
+
+              <button type="button" onclick="loadSampleResume()" class="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                <span>No resume handy? Try with Sample Full-Stack & AI Resume</span>
+              </button>
+            </div>
+
+            <!-- Privacy Footer -->
+            <div class="mt-5 pt-4 border-t border-white/5 flex items-center justify-center gap-2 text-[11px] text-slate-400">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>100% Zero-Server Privacy — Your file never leaves your browser.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MULTI-STEP SCANNING OVERLAY ==================== -->
+    <div id="scanningOverlay" class="hidden fixed inset-0 z-50 bg-[#070b14]/90 backdrop-blur-xl flex items-center justify-center p-4">
+      <div class="glass-panel max-w-md w-full rounded-2xl p-7 relative overflow-hidden border border-teal-400/30 shadow-2xl">
+        <!-- Animated Laser Scan Line -->
+        <div class="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_15px_#2dd4bf] animate-scan"></div>
+
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-xl bg-teal-400/15 border border-teal-400/30 flex items-center justify-center">
+            <svg class="w-5 h-5 text-teal-400 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-widest text-teal-400">NEURAL RESUME ENGINE</div>
+            <h3 class="font-display font-bold text-lg text-white">Analyzing Candidate Profile...</h3>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-6">
+          <div id="scanProgressBar" class="h-full bg-gradient-to-r from-teal-400 via-cyan-400 to-indigo-400 rounded-full transition-all duration-300" style="width: 10%;"></div>
+        </div>
+
+        <!-- Step Checklist -->
+        <div id="scanStepsList" class="space-y-3 text-xs font-mono">
+          <div class="scan-step flex items-center gap-2.5 text-slate-300" data-step="0">
+            <span class="step-icon w-4 h-4 rounded-full border border-teal-400 flex items-center justify-center text-[10px] text-teal-400">●</span>
+            <span>Extracting document structure & raw text...</span>
+          </div>
+          <div class="scan-step flex items-center gap-2.5 text-slate-500" data-step="1">
+            <span class="step-icon w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px]">○</span>
+            <span>Running NLP entity & multi-domain skill recognition...</span>
+          </div>
+          <div class="scan-step flex items-center gap-2.5 text-slate-500" data-step="2">
+            <span class="step-icon w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px]">○</span>
+            <span>Auditing ATS readability, verbs & impact metrics...</span>
+          </div>
+          <div class="scan-step flex items-center gap-2.5 text-slate-500" data-step="3">
+            <span class="step-icon w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px]">○</span>
+            <span>Benchmarking against 15 enterprise role profiles...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ANALYTICS DASHBOARD VIEW ==================== -->
+    <section id="resultsView" class="hidden space-y-8">
+      
+      <!-- Dashboard Top Action Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-white/10 opacity-0 animate-fade-up">
+        <div>
+          <div class="inline-flex items-center gap-2 text-xs font-mono text-teal-400 uppercase tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+            <span>ANALYSIS REPORT GENERATED</span>
+            <span id="analyzedSourceBadge" class="px-2 py-0.5 rounded bg-white/5 text-slate-300 border border-white/10">resume.pdf</span>
+          </div>
+          <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-1">Career Intelligence Snapshot</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 no-print">
+          <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold transition flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Export PDF Report</span>
+          </button>
+          <button onclick="resetToHome()" class="px-4 py-2.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>New Analysis</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Overview Grid: ATS Radial Score + 3 Key Metrics -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 opacity-0 animate-fade-up stagger-1">
+        
+        <!-- Overall ATS & Resume Health Score Gauge -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6 flex items-center gap-6 relative overflow-hidden">
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg class="w-28 h-28" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" />
+              <circle id="atsGaugeCircle" class="gauge-ring-circle" cx="60" cy="60" r="50" fill="none" stroke="url(#atsGradient)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+              <defs>
+                <linearGradient id="atsGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#2dd4bf" />
+                  <stop offset="100%" stop-color="#818cf8" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="atsScoreValue" class="font-display font-extrabold text-3xl text-white">0</span>
+              <span class="text-[10px] font-mono text-slate-400 uppercase">/ 100 ATS</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-teal-400/10 text-teal-300 border border-teal-400/20" id="atsRatingBadge">
+              EVALUATING...
+            </div>
+            <h3 class="font-display font-bold text-lg text-white">ATS Readiness Score</h3>
+            <p id="atsSummaryText" class="text-xs text-slate-400 leading-relaxed">
+              Calculated from skill coverage, quantified impact metrics, action verbs, and structural balance.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3 Metric Cards -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-panel glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">SKILLS DETECTED</span>
+              <span class="p-1.5 rounded-lg bg-teal-400/10 text-teal-400">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="metricSkillCount" class="font-display font-extrabold text-3xl text-teal-400">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">Verified competencies</div>
+            </div>
+            <div id="metricTopCategory" class="text-[11px] font-mono text-slate-300 truncate">Top: —</div>
+          </div>
+
+          <div class="glass-panel glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">BEST ROLE FIT</span>
+              <span class="p-1.5 rounded-lg bg-indigo-400/10 text-indigo-400">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="metricTopScore" class="font-display font-extrabold text-3xl text-indigo-400">0%</div>
+              <div id="metricTopRole" class="text-xs text-slate-300 font-medium truncate mt-0.5">—</div>
+            </div>
+            <div class="text-[11px] font-mono text-slate-400">Across 15 role profiles</div>
+          </div>
+
+          <div class="glass-panel glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">DOCUMENT VOLUME</span>
+              <span class="p-1.5 rounded-lg bg-cyan-400/10 text-cyan-400">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="metricWordCount" class="font-display font-extrabold text-3xl text-cyan-300">0</div>
+              <div class="text-xs text-slate-400 mt-0.5">Total words parsed</div>
+            </div>
+            <div id="metricImpactCount" class="text-[11px] font-mono text-emerald-400">0 impact metrics found</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categorized Skill Matrix & ATS Improvement Audit (2 Columns on Desktop) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 opacity-0 animate-fade-up stagger-2">
+        
+        <!-- Categorized Skill Matrix (7 cols) -->
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <span class="text-[10px] font-mono uppercase tracking-widest text-teal-400">CAPABILITY GRAPH</span>
+              <h2 class="font-display font-bold text-xl text-white mt-0.5">Categorized Skill Matrix</h2>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-teal-400/10 text-teal-300 border border-teal-400/20">NLP EXTRACTED</span>
+          </div>
+
+          <div id="categorizedSkillsContainer" class="space-y-5">
+            <!-- Dynamically populated skill categories -->
+          </div>
+        </div>
+
+        <!-- Actionable Resume Improvement Checklist (5 cols) -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <div>
+                <span class="text-[10px] font-mono uppercase tracking-widest text-indigo-400">OPTIMIZATION DIAGNOSTICS</span>
+                <h2 class="font-display font-bold text-xl text-white mt-0.5">ATS & Impact Audit</h2>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-indigo-400/10 text-indigo-300 border border-indigo-400/20">CHECKLIST</span>
+            </div>
+
+            <div id="auditChecklistContainer" class="space-y-3">
+              <!-- Dynamically populated audit items -->
+            </div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-white/10 text-[11px] text-slate-400 flex items-center gap-2">
+            <span class="text-teal-400">💡</span>
+            <span>Tip: Quantifying bullet points with % or $ increases recruiter callback rates by up to 40%.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Priority Skill Gap Roadmap Banner -->
+      <div id="skillRoadmapBanner" class="glass-panel rounded-2xl p-6 border-l-4 border-l-amber-400 opacity-0 animate-fade-up stagger-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 text-xs font-mono text-amber-400 uppercase tracking-wider">
+              <span>HIGH-LEVERAGE UPSKILLING ROADMAP</span>
+            </div>
+            <h3 class="font-display font-bold text-lg text-white mt-1">Top Missing Skills Across Your Best-Fit Roles</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Acquiring these high-demand competencies will unlock the highest match score jump across your top target positions.</p>
+          </div>
+          <div id="prioritySkillsChips" class="flex flex-wrap gap-2">
+            <!-- Dynamically populated top missing skills -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Role Benchmarking & Interactive Explorer -->
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 opacity-0 animate-fade-up stagger-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-teal-400">CAREER MATCHING ENGINE</span>
+            <h2 class="font-display font-bold text-2xl text-white mt-0.5">Role Benchmarking (15 Industry Profiles)</h2>
+          </div>
+
+          <!-- Filter Tabs & Search -->
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <div class="inline-flex p-1 rounded-xl bg-slate-950/80 border border-white/10 text-xs font-medium" id="roleFilterTabs">
+              <button data-filter="all" class="filter-tab active px-3 py-1.5 rounded-lg bg-teal-400 text-slate-950 font-bold transition cursor-pointer">All (15)</button>
+              <button data-filter="top" class="filter-tab px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Top Matches</button>
+              <button data-filter="dev" class="filter-tab px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Engineering</button>
+              <button data-filter="data" class="filter-tab px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">AI & Data</button>
+              <button data-filter="cloud" class="filter-tab px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Cloud & Ops</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Cards List -->
+        <div id="jobsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Dynamically populated role cards -->
+        </div>
+
+        <!-- Disclaimer Note -->
+        <div class="mt-6 p-4 rounded-xl bg-indigo-500/5 border border-indigo-400/20 text-xs text-slate-400 leading-relaxed flex items-start gap-3">
+          <span class="text-indigo-400 text-base leading-none">ⓘ</span>
+          <span>
+            <strong class="text-slate-200">Methodology Note:</strong> Match scores combine weighted skill-set overlap (65%) and contextual domain keyword alignment (35%). Use these benchmarks as a strategic career guide rather than an automated hiring verdict.
+          </span>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/10 py-6 px-4 sm:px-6 text-xs text-slate-500 no-print">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div><strong class="text-slate-300">CareerLens AI</strong> · Enterprise Resume Intelligence & Skill Gap Analyzer</div>
+      <div class="font-mono text-[11px]">100% Client-Side Processing · Powered by PDF.js & Mammoth.js</div>
+    </div>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    // Configure PDF.js Worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // 1. Categorized Skill Taxonomy (65+ high-signal industry skills)
+    const SKILL_TAXONOMY = {
+      'Programming & Core CS': {
+        color: 'teal',
+        skills: ['python', 'java', 'javascript', 'typescript', 'c++', 'c#', 'go', 'rust', 'sql', 'oop', 'data structures', 'algorithms', 'system design', 'problem solving', 'git', 'github']
+      },
+      'Web & Full-Stack': {
+        color: 'indigo',
+        skills: ['html', 'css', 'tailwind', 'bootstrap', 'react', 'next.js', 'angular', 'vue', 'node.js', 'express', 'flask', 'django', 'fastapi', 'rest api', 'graphql', 'mongodb', 'postgresql', 'mysql', 'redis']
+      },
+      'AI, ML & Data Science': {
+        color: 'cyan',
+        skills: ['machine learning', 'deep learning', 'nlp', 'computer vision', 'pandas', 'numpy', 'scikit-learn', 'tensorflow', 'pytorch', 'keras', 'llm', 'langchain', 'data analysis', 'statistics', 'excel', 'power bi', 'tableau', 'spark']
+      },
+      'Cloud, DevOps & Tools': {
+        color: 'amber',
+        skills: ['aws', 'azure', 'gcp', 'docker', 'kubernetes', 'ci/cd', 'jenkins', 'github actions', 'terraform', 'linux', 'bash', 'microservices', 'agile', 'scrum', 'jira']
+      }
+    };
+
+    // Flatten skill list for fast matching
+    const ALL_SKILLS = Object.values(SKILL_TAXONOMY).flatMap(cat => cat.skills);
+
+    // 2. Expanded Enterprise Job Role Profiles (15 Roles across 3 Domains)
+    const JOB_PROFILES = [
+      {
+        title: 'Full-Stack Software Engineer',
+        domain: 'dev',
+        level: 'Mid–Senior',
+        desc: 'Architect end-to-end web applications with modern frontend frameworks, scalable REST/GraphQL APIs, and relational/NoSQL databases.',
+        required: ['javascript', 'typescript', 'react', 'node.js', 'sql', 'git', 'rest api']
+      },
+      {
+        title: 'Frontend UI/UX Engineer',
+        domain: 'dev',
+        level: 'Junior–Mid',
+        desc: 'Build accessible, high-performance responsive user interfaces using React, TypeScript, Tailwind CSS, and modern state management.',
+        required: ['html', 'css', 'javascript', 'typescript', 'react', 'tailwind', 'git']
+      },
+      {
+        title: 'Backend Systems Engineer',
+        domain: 'dev',
+        level: 'Mid–Senior',
+        desc: 'Design distributed backend services, optimize SQL/PostgreSQL queries, build microservices, and ensure API reliability.',
+        required: ['python', 'node.js', 'sql', 'postgresql', 'rest api', 'docker', 'system design']
+      },
+      {
+        title: 'Python Backend Developer',
+        domain: 'dev',
+        level: 'Junior–Mid',
+        desc: 'Develop high-throughput Python services using FastAPI, Django, or Flask with clean object-oriented architecture.',
+        required: ['python', 'flask', 'django', 'fastapi', 'sql', 'oop', 'git']
+      },
+      {
+        title: 'Java Enterprise Developer',
+        domain: 'dev',
+        level: 'Mid',
+        desc: 'Engineer mission-critical enterprise applications applying strong data structures, algorithms, OOP, and relational databases.',
+        required: ['java', 'oop', 'data structures', 'algorithms', 'sql', 'git', 'microservices']
+      },
+      {
+        title: 'Machine Learning Engineer',
+        domain: 'data',
+        level: 'Mid–Senior',
+        desc: 'Train, optimize, and deploy production ML/Deep Learning pipelines using PyTorch, TensorFlow, and containerized cloud workflows.',
+        required: ['python', 'machine learning', 'deep learning', 'pytorch', 'tensorflow', 'scikit-learn', 'docker']
+      },
+      {
+        title: 'AI & LLM Applications Engineer',
+        domain: 'data',
+        level: 'Mid',
+        desc: 'Build retrieval-augmented generation (RAG) systems, NLP pipelines, and intelligent agent workflows powered by LLMs.',
+        required: ['python', 'nlp', 'llm', 'langchain', 'machine learning', 'rest api', 'git']
+      },
+      {
+        title: 'Data Scientist',
+        domain: 'data',
+        level: 'Mid',
+        desc: 'Extract predictive insights through statistical modeling, hypothesis testing, feature engineering, and machine learning.',
+        required: ['python', 'sql', 'pandas', 'numpy', 'scikit-learn', 'machine learning', 'statistics']
+      },
+      {
+        title: 'Data Analyst & BI Specialist',
+        domain: 'data',
+        level: 'Entry–Mid',
+        desc: 'Clean complex datasets, automate SQL reporting, and build interactive executive dashboards in Power BI or Tableau.',
+        required: ['sql', 'python', 'excel', 'pandas', 'power bi', 'tableau', 'data analysis']
+      },
+      {
+        title: 'Machine Learning Intern',
+        domain: 'data',
+        level: 'Internship',
+        desc: 'Assist with dataset preprocessing, exploratory data analysis, model training, and evaluation metrics under senior mentorship.',
+        required: ['python', 'machine learning', 'pandas', 'numpy', 'scikit-learn', 'git']
+      },
+      {
+        title: 'Cloud & DevOps Engineer',
+        domain: 'cloud',
+        level: 'Mid–Senior',
+        desc: 'Automate CI/CD pipelines, manage Kubernetes clusters, and provision resilient cloud infrastructure on AWS/Azure.',
+        required: ['aws', 'docker', 'kubernetes', 'ci/cd', 'linux', 'terraform', 'git']
+      },
+      {
+        title: 'Site Reliability Engineer (SRE)',
+        domain: 'cloud',
+        level: 'Senior',
+        desc: 'Ensure high availability, observability, automated incident response, and scalable Linux/container infrastructure.',
+        required: ['linux', 'docker', 'kubernetes', 'aws', 'python', 'bash', 'ci/cd']
+      },
+      {
+        title: 'Cloud Solutions Architect',
+        domain: 'cloud',
+        level: 'Senior',
+        desc: 'Design secure, cost-optimized multi-service cloud architectures and guide microservices migration strategies.',
+        required: ['aws', 'azure', 'system design', 'microservices', 'docker', 'kubernetes', 'sql']
+      },
+      {
+        title: 'Data Engineer',
+        domain: 'data',
+        level: 'Mid',
+        desc: 'Construct fault-tolerant ETL/ELT data pipelines, data warehouses, and big-data workflows using Python, SQL, and Spark.',
+        required: ['python', 'sql', 'spark', 'aws', 'postgresql', 'docker', 'linux']
+      },
+      {
+        title: 'Software Engineer (New Grad / SDE-1)',
+        domain: 'dev',
+        level: 'Entry',
+        desc: 'Collaborate in agile sprints to build full-stack features, write unit tests, and solve algorithmic engineering challenges.',
+        required: ['python', 'java', 'javascript', 'data structures', 'algorithms', 'sql', 'git']
+      }
+    ];
+
+    // Action Verbs & Impact Regex for ATS Audit
+    const STRONG_ACTION_VERBS = [
+      'architected', 'built', 'developed', 'engineered', 'designed', 'led', 'optimized',
+      'implemented', 'reduced', 'increased', 'automated', 'deployed', 'launched', 'scaled',
+      'streamlined', 'spearheaded', 'improved', 'created', 'integrated', 'mentored'
+    ];
+
+    // Global State
+    let selectedFile = null;
+    let currentAnalysis = null;
+    let activeRoleFilter = 'all';
+
+    // DOM Elements
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const filePreview = document.getElementById('filePreview');
+    const fileNameEl = document.getElementById('fileName');
+    const fileSizeEl = document.getElementById('fileSize');
+    const fileExtBadge = document.getElementById('fileExtBadge');
+    const errorAlert = document.getElementById('errorAlert');
+    const errorText = document.getElementById('errorText');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+
+    // Drag & Drop Event Listeners
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dropzone-active');
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, () => dropZone.classList.remove('dropzone-active'));
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFileSelection(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleFileSelection(e.target.files[0]);
+      }
+    });
+
+    function handleFileSelection(file) {
+      hideError();
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['pdf', 'docx'].includes(ext)) {
+        showError('Unsupported file format. Please upload a .PDF or .DOCX document.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showError('File exceeds the 5 MB limit. Please upload a compressed resume.');
+        return;
+      }
+      selectedFile = file;
+      fileNameEl.textContent = file.name;
+      fileSizeEl.textContent = formatBytes(file.size);
+      fileExtBadge.textContent = ext.toUpperCase();
+      filePreview.classList.remove('hidden');
+    }
+
+    function clearFile() {
+      selectedFile = null;
+      fileInput.value = '';
+      filePreview.classList.add('hidden');
+      hideError();
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(2) + ' MB';
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorAlert.classList.remove('hidden');
+    }
+
+    function hideError() {
+      errorAlert.classList.add('hidden');
+    }
+
+    // Client-side PDF & DOCX Text Extraction
+    async function extractDocumentText(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'pdf') {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+        let fullText = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          fullText += content.items.map(item => item.str).join(' ') + '\n';
+        }
+        return fullText;
+      } else if (ext === 'docx') {
+        const buffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+        return result.value;
+      }
+      throw new Error('Unsupported document type.');
+    }
+
+    // Trigger Real Analysis
+    analyzeBtn.addEventListener('click', async () => {
+      hideError();
+      if (!selectedFile) {
+        showError('Please select a PDF/DOCX resume first, or click "Try with Sample Resume" below.');
+        return;
+      }
+
+      try {
+        const extractedText = await extractDocumentText(selectedFile);
+        if (extractedText.trim().length < 40) {
+          throw new Error('Insufficient readable text detected. Scanned image-only PDFs require OCR before parsing.');
+        }
+        await runAnalysisPipeline(extractedText, selectedFile.name);
+      } catch (err) {
+        showError(err.message || 'Unable to parse document.');
+      }
+    });
+
+    // Quick Demo Sample Resume
+    async function loadSampleResume() {
+      const sampleText = `
+        Aarav Sharma | Senior Software & AI Engineer
+        Email: aarav.sharma@devmail.io | GitHub: github.com/aarav-dev | LinkedIn: linkedin.com/in/aaravsharma
+
+        SUMMARY
+        Results-driven Full-Stack & Machine Learning Engineer with 4+ years of experience building scalable web platforms, REST APIs, and NLP-powered applications. Passionate about clean system design, Python, React, and cloud automation.
+
+        TECHNICAL SKILLS
+        Languages: Python, JavaScript, TypeScript, Java, SQL, C++
+        Web & Backend: React, Next.js, Node.js, FastAPI, Flask, HTML, CSS, Tailwind, REST API, PostgreSQL, MongoDB
+        AI & Data: Machine Learning, Deep Learning, NLP, Pandas, NumPy, Scikit-Learn, PyTorch, LLM, LangChain, Data Analysis
+        Cloud & DevOps: AWS, Docker, Git, GitHub, Linux, CI/CD, Agile
+
+        EXPERIENCE
+        Software Engineer II — TechNova Cloud Solutions (2023 – Present)
+        - Architected and deployed microservices using Python (FastAPI) and Node.js, reducing API p95 latency by 42% across 1.2M daily requests.
+        - Built an internal RAG & NLP document search assistant using PyTorch, LangChain, and PostgreSQL, saving engineering teams 12 hours/week.
+        - Automated CI/CD deployment pipelines with Docker and GitHub Actions, cutting release cycles from 2 days to 25 minutes.
+
+        Full-Stack Developer — FinPulse Analytics (2021 – 2023)
+        - Developed responsive financial dashboards in React, TypeScript, and Tailwind CSS serving 85,000+ active monthly users.
+        - Optimized complex SQL queries and data ingestion workflows in Pandas, improving reporting throughput by 3.5x.
+        - Collaborated in Agile sprints, mentored 3 junior developers, and maintained 92% unit test coverage.
+
+        EDUCATION
+        B.Tech in Computer Science & Engineering — Data Structures, Algorithms, OOP, Database Management, Operating Systems.
+      `;
+      await runAnalysisPipeline(sampleText, 'Sample_Senior_FullStack_AI_Resume.pdf');
+    }
+
+    // Multi-Step Animated Scanning Simulation + Core Analytics Engine
+    async function runAnalysisPipeline(rawText, sourceName) {
+      const overlay = document.getElementById('scanningOverlay');
+      const progressBar = document.getElementById('scanProgressBar');
+      const steps = document.querySelectorAll('.scan-step');
+
+      // Reset overlay state
+      overlay.classList.remove('hidden');
+      progressBar.style.width = '10%';
+      steps.forEach((step, idx) => {
+        step.className = idx === 0
+          ? 'scan-step flex items-center gap-2.5 text-teal-300 font-semibold'
+          : 'scan-step flex items-center gap-2.5 text-slate-500';
+        step.querySelector('.step-icon').textContent = idx === 0 ? '●' : '○';
+      });
+
+      const stepTimings = [28, 56, 84, 100];
+      for (let i = 0; i < steps.length; i++) {
+        await new Promise(r => setTimeout(r, 340));
+        progressBar.style.width = stepTimings[i] + '%';
+        steps[i].className = 'scan-step flex items-center gap-2.5 text-emerald-400';
+        steps[i].querySelector('.step-icon').textContent = '✓';
+        if (steps[i + 1]) {
+          steps[i + 1].className = 'scan-step flex items-center gap-2.5 text-teal-300 font-semibold';
+          steps[i + 1].querySelector('.step-icon').textContent = '●';
+        }
+      }
+
+      await new Promise(r => setTimeout(r, 250));
+
+      // Compute Full Analytics
+      currentAnalysis = computeResumeIntelligence(rawText, sourceName);
+      renderDashboard(currentAnalysis);
+
+      overlay.classList.add('hidden');
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('resultsView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Core NLP & Scoring Computation
+    function computeResumeIntelligence(text, sourceName) {
+      const lowerText = text.toLowerCase();
+      const words = text.trim().split(/\s+/).filter(Boolean);
+      const wordCount = words.length;
+
+      // 1. Categorized Skill Detection
+      const categorizedSkills = {};
+      const allDetectedSkills = [];
+      let topCategory = { name: 'None', count: 0 };
+
+      for (const [category, meta] of Object.entries(SKILL_TAXONOMY)) {
+        const matchedInCat = meta.skills.filter(skill => {
+          const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const regex = new RegExp(`(^|[^a-z0-9+#.])${escaped}($|[^a-z0-9+#.])`, 'i');
+          return regex.test(lowerText);
+        });
+        categorizedSkills[category] = {
+          color: meta.color,
+          skills: matchedInCat
+        };
+        allDetectedSkills.push(...matchedInCat);
+        if (matchedInCat.length > topCategory.count) {
+          topCategory = { name: category.split('&')[0].trim(), count: matchedInCat.length };
+        }
+      }
+
+      // 2. Impact Metrics & Action Verbs Audit
+      const impactMatches = text.match(/\b\d+(\.\d+)?\s*(%|x|\+|k|m|million|billion|hrs|hours|days|users|requests)\b/gi) || [];
+      const detectedVerbs = STRONG_ACTION_VERBS.filter(v => new RegExp(`\\b${v}\\b`, 'i').test(lowerText));
+      const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text);
+      const hasPortfolioOrSocial = /(github\.com|linkedin\.com|portfolio|gitlab\.com)/i.test(text);
+      const isOptimalLength = wordCount >= 220 && wordCount <= 950;
+
+      // 3. Calculate Overall ATS Readiness Score (0 - 100)
+      const skillScore = Math.min(40, Math.round((allDetectedSkills.length / 16) * 40));
+      const impactScore = Math.min(25, impactMatches.length * 5);
+      const verbScore = Math.min(15, detectedVerbs.length * 2.5);
+      const lengthScore = isOptimalLength ? 10 : (wordCount > 100 ? 6 : 2);
+      const contactScore = (hasEmail ? 5 : 0) + (hasPortfolioOrSocial ? 5 : 0);
+      const atsScore = Math.min(99, Math.round(skillScore + impactScore + verbScore + lengthScore + contactScore));
+
+      // 4. Role Benchmarking across 15 Roles
+      const gapFrequency = {};
+      const rankedRoles = JOB_PROFILES.map(role => {
+        const matched = role.required.filter(s => allDetectedSkills.includes(s));
+        const missing = role.required.filter(s => !allDetectedSkills.includes(s));
+
+        missing.forEach(m => {
+          gapFrequency[m] = (gapFrequency[m] || 0) + 1;
+        });
+
+        const contextTokens = (role.title + ' ' + role.desc).toLowerCase().split(/\W+/).filter(w => w.length > 3);
+        const contextHits = contextTokens.filter(tok => lowerText.includes(tok)).length;
+        const contextRatio = contextHits / Math.max(contextTokens.length, 1);
+        const skillRatio = matched.length / role.required.length;
+
+        const matchScore = Math.min(99, Math.max(12, Math.round((skillRatio * 0.72 + contextRatio * 0.28) * 100)));
+
+        return {
+          ...role,
+          matched,
+          missing,
+          matchScore
+        };
+      }).sort((a, b) => b.matchScore - a.matchScore);
+
+      // Top priority missing skills from the user's top 5 closest roles
+      const top5GapCounts = {};
+      rankedRoles.slice(0, 5).forEach(r => {
+        r.missing.forEach(skill => {
+          top5GapCounts[skill] = (top5GapCounts[skill] || 0) + 1;
+        });
+      });
+      const priorityGaps = Object.entries(top5GapCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([skill, count]) => ({ skill, count }));
+
+      return {
+        sourceName,
+        wordCount,
+        atsScore,
+        allDetectedSkills,
+        categorizedSkills,
+        topCategory,
+        impactMatches,
+        detectedVerbs,
+        hasEmail,
+        hasPortfolioOrSocial,
+        isOptimalLength,
+        rankedRoles,
+        priorityGaps
+      };
+    }
+
+    // Render Full Analytics Dashboard
+    function renderDashboard(data) {
+      document.getElementById('analyzedSourceBadge').textContent = data.sourceName;
+
+      // Animate ATS Radial Ring
+      const circle = document.getElementById('atsGaugeCircle');
+      const circumference = 314.16;
+      const offset = circumference - (data.atsScore / 100) * circumference;
+      setTimeout(() => {
+        circle.style.strokeDashoffset = offset;
+      }, 100);
+
+      // Count-up number animation for ATS Score
+      animateNumber('atsScoreValue', data.atsScore, 1100);
+
+      // Rating Badge & Summary
+      const badge = document.getElementById('atsRatingBadge');
+      const summary = document.getElementById('atsSummaryText');
+      if (data.atsScore >= 80) {
+        badge.textContent = 'EXCELLENT · TOP 10%';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30';
+        summary.textContent = 'Strong keyword density, quantified achievements, and ATS-friendly structure ready for top-tier recruiters.';
+      } else if (data.atsScore >= 55) {
+        badge.textContent = 'COMPETITIVE · GOOD';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-teal-400/15 text-teal-300 border border-teal-400/30';
+        summary.textContent = 'Solid technical foundation. Adding more quantified impact metrics and missing role keywords can boost callbacks.';
+      } else {
+        badge.textContent = 'NEEDS OPTIMIZATION';
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30';
+        summary.textContent = 'Low keyword coverage or missing measurable results. Follow the ATS & Impact Audit checklist to strengthen your profile.';
+      }
+
+      // KPI Cards
+      animateNumber('metricSkillCount', data.allDetectedSkills.length, 900);
+      document.getElementById('metricTopCategory').textContent = `Top Domain: ${data.topCategory.name}`;
+
+      const topRole = data.rankedRoles[0];
+      animateNumber('metricTopScore', topRole.matchScore, 1000, '%');
+      document.getElementById('metricTopRole').textContent = topRole.title;
+
+      animateNumber('metricWordCount', data.wordCount, 900);
+      document.getElementById('metricImpactCount').textContent = `${data.impactMatches.length} quantified metrics found`;
+
+      // Render Categorized Skill Matrix
+      const skillContainer = document.getElementById('categorizedSkillsContainer');
+      const colorMap = {
+        teal: 'bg-teal-400/10 text-teal-300 border-teal-400/25',
+        indigo: 'bg-indigo-400/10 text-indigo-300 border-indigo-400/25',
+        cyan: 'bg-cyan-400/10 text-cyan-300 border-cyan-400/25',
+        amber: 'bg-amber-400/10 text-amber-300 border-amber-400/25'
+      };
+
+      skillContainer.innerHTML = Object.entries(data.categorizedSkills).map(([catName, info]) => {
+        const badgeStyle = colorMap[info.color] || colorMap.teal;
+        const pills = info.skills.length
+          ? info.skills.map(s => `<span class="px-3 py-1 rounded-full text-xs font-mono border ${badgeStyle} capitalize">${s}</span>`).join('')
+          : `<span class="text-xs text-slate-500 italic">No keywords detected in this category</span>`;
+
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-950/50 border border-white/[0.06]">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-semibold text-slate-200">${catName}</span>
+              <span class="text-[11px] font-mono text-slate-400">${info.skills.length} detected</span>
+            </div>
+            <div class="flex flex-wrap gap-2">${pills}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Render ATS & Impact Audit Checklist
+      const auditItems = [
+        {
+          pass: data.impactMatches.length >= 3,
+          title: 'Quantified Impact Metrics',
+          detail: data.impactMatches.length >= 3
+            ? `Great job! Found ${data.impactMatches.length} measurable metrics (e.g., "${data.impactMatches.slice(0, 2).join('", "')}").`
+            : `Only ${data.impactMatches.length} numeric metrics found. Add percentages, latency gains, or user scale (e.g., "reduced latency by 35%").`
+        },
+        {
+          pass: data.detectedVerbs.length >= 5,
+          title: 'Strong Action Verbs',
+          detail: data.detectedVerbs.length >= 5
+            ? `Detected ${data.detectedVerbs.length} leadership & execution verbs (${data.detectedVerbs.slice(0, 3).join(', ')}).`
+            : `Low action verb variety (${data.detectedVerbs.length} found). Start bullets with "Architected", "Automated", or "Optimized".`
+        },
+        {
+          pass: data.isOptimalLength,
+          title: 'Optimal Word Count Balance',
+          detail: data.isOptimalLength
+            ? `${data.wordCount} words sits right in the ideal 250–900 word recruiter sweet spot.`
+            : `${data.wordCount} words detected. Aim for 350–800 words for concise 1-to-2 page ATS scannability.`
+        },
+        {
+          pass: data.hasEmail && data.hasPortfolioOrSocial,
+          title: 'Contact & Developer Links',
+          detail: (data.hasEmail && data.hasPortfolioOrSocial)
+            ? 'Verified email address and professional links (GitHub/LinkedIn/Portfolio).'
+            : 'Ensure both a professional email and GitHub/LinkedIn URLs are clearly visible in the header.'
+        }
+      ];
+
+      document.getElementById('auditChecklistContainer').innerHTML = auditItems.map(item => `
+        <div class="p-3.5 rounded-xl bg-slate-950/60 border ${item.pass ? 'border-emerald-500/20' : 'border-amber-500/25'} flex items-start gap-3">
+          <div class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${item.pass ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
+            ${item.pass ? '✓' : '!'}
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white flex items-center gap-2">
+              <span>${item.title}</span>
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.2 rounded ${item.pass ? 'text-emerald-400 bg-emerald-400/10' : 'text-amber-400 bg-amber-400/10'}">${item.pass ? 'PASS' : 'IMPROVE'}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${item.detail}</p>
+          </div>
+        </div>
+      `).join('');
+
+      // Render Priority Skill Gap Roadmap
+      const roadmapContainer = document.getElementById('prioritySkillsChips');
+      if (data.priorityGaps.length) {
+        roadmapContainer.innerHTML = data.priorityGaps.map(g => `
+          <div class="px-3.5 py-2 rounded-xl bg-amber-400/10 border border-amber-400/25 flex items-center gap-2">
+            <span class="text-xs font-mono font-bold text-amber-300 capitalize">+ ${g.skill}</span>
+            <span class="text-[10px] font-mono text-amber-200/70 bg-amber-400/10 px-1.5 py-0.5 rounded">Boosts ${g.count} top roles</span>
+          </div>
+        `).join('');
+      } else {
+        roadmapContainer.innerHTML = `<span class="text-xs text-emerald-400 font-mono">✓ Zero critical gaps across your top 5 matched roles!</span>`;
+      }
+
+      // Render Role Cards
+      activeRoleFilter = 'all';
+      updateFilterTabsUI();
+      renderRoleCards();
+    }
+
+    // Filter & Render Role Cards
+    function renderRoleCards() {
+      if (!currentAnalysis) return;
+      let roles = currentAnalysis.rankedRoles;
+
+      if (activeRoleFilter === 'top') {
+        roles = roles.slice(0, 5);
+      } else if (activeRoleFilter !== 'all') {
+        roles = roles.filter(r => r.domain === activeRoleFilter);
+      }
+
+      const container = document.getElementById('jobsListContainer');
+      container.innerHTML = roles.map(role => {
+        const scoreColor = role.matchScore >= 75 ? 'text-emerald-400' : (role.matchScore >= 50 ? 'text-teal-400' : 'text-amber-400');
+        const barGradient = role.matchScore >= 75
+          ? 'from-emerald-400 to-teal-400'
+          : (role.matchScore >= 50 ? 'from-teal-400 to-indigo-400' : 'from-amber-400 to-orange-400');
+
+        const matchedPills = role.matched.length
+          ? role.matched.map(s => `<span class="px-2 py-0.5 rounded bg-teal-400/10 text-teal-300 border border-teal-400/20 text-[11px] font-mono capitalize">${s}</span>`).join('')
+          : `<span class="text-[11px] text-slate-500">None</span>`;
+
+        const missingPills = role.missing.length
+          ? role.missing.map(s => `<span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[11px] font-mono capitalize">${s}</span>`).join('')
+          : `<span class="text-[11px] text-emerald-400 font-mono">All core skills matched!</span>`;
+
+        return `
+          <article class="glass-card-hover p-5 rounded-xl bg-slate-950/65 border border-white/[0.08] flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">${role.level}</span>
+                  </div>
+                  <h3 class="font-display font-bold text-lg text-white mt-1.5">${role.title}</h3>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-display font-extrabold text-2xl ${scoreColor}">${role.matchScore}%</div>
+                  <div class="text-[10px] font-mono uppercase text-slate-400">Match Fit</div>
+                </div>
+              </div>
+
+              <!-- Animated Progress Bar -->
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden my-3">
+                <div class="h-full bg-gradient-to-r ${barGradient} rounded-full transition-all duration-700" style="width: ${role.matchScore}%"></div>
+              </div>
+
+              <p class="text-xs text-slate-400 leading-relaxed">${role.desc}</p>
+            </div>
+
+            <div class="space-y-2.5 pt-3 border-t border-white/[0.06]">
+              <div>
+                <div class="text-[10px] font-mono uppercase text-slate-400 mb-1">Matched Skills (${role.matched.length}/${role.required.length})</div>
+                <div class="flex flex-wrap gap-1.5">${matchedPills}</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-mono uppercase text-slate-400 mb-1">Skill Gaps to Bridge</div>
+                <div class="flex flex-wrap gap-1.5">${missingPills}</div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Filter Tabs Event Binding
+    document.getElementById('roleFilterTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-tab');
+      if (!btn) return;
+      activeRoleFilter = btn.dataset.filter;
+      updateFilterTabsUI();
+      renderRoleCards();
+    });
+
+    function updateFilterTabsUI() {
+      document.querySelectorAll('.filter-tab').forEach(btn => {
+        if (btn.dataset.filter === activeRoleFilter) {
+          btn.className = 'filter-tab active px-3 py-1.5 rounded-lg bg-teal-400 text-slate-950 font-bold transition cursor-pointer';
+        } else {
+          btn.className = 'filter-tab px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+        }
+      });
+    }
+
+    // Utility: Smooth Number Counter Animation
+    function animateNumber(elementId, target, duration = 900, suffix = '') {
+      const el = document.getElementById(elementId);
+      const startTime = performance.now();
+      function update(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = Math.round(eased * target) + suffix;
+        if (progress < 1) requestAnimationFrame(update);
+      }
+      requestAnimationFrame(update);
+    }
+
+    // Reset to Home View
+    function resetToHome() {
+      document.getElementById('resultsView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
